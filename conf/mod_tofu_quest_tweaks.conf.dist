@@ -83,6 +83,14 @@ TofuQuestTweaks.Bomber.Parachute = 0
 TofuQuestTweaks.Bomber.RegenMultiplier = 1.0
 
 #
+#    TofuQuestTweaks.Bomber.SeatSwitchCredit
+#        Description: When Enable is also 1, bombs and turret rockets still in the air when their player leaves the seat (switches station or gets off) still damage the Scourge, and their kills give him and his group quest credit. When 0, stock: they hit nothing once the seat is empty. Needs the internal repo's custom SQL that binds spells 59059 and 59623 to spell_tofu_bomber_seat_credit.
+#        Default:     0 - (Disabled, stock behavior)
+#                     1 - (Enabled)
+
+TofuQuestTweaks.Bomber.SeatSwitchCredit = 0
+
+#
 #    TofuQuestTweaks.GuardianPetBar.Enable
 #        Description: Pet bar for player-controlled guardians that are not real pets (quest summons such as the Reanimated Abomination from the Abomination Reanimation Kit, That's Abominable!): send the bar again 1 second after the summon, when the client knows the creature, and answer the client's pet bar request after a UI reload. When 0, stock: the bar does not show and comes back empty after /reload.
 #        Default:     0 - (Disabled, stock behavior)

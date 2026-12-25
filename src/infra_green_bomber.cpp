@@ -14,6 +14,7 @@
  *   - its health shown on the three station seats (their maximum and current health set to the bomber's every 200 ms), so a rider's vehicle frame shows how much damage the bomber can still take, with the shield, fire, and regeneration in it; damage that lands on a station is moved to the bomber;
  *   - its self-heal when no banner burns (stock 2,000 every 4 s) times TofuQuestTweaks.Bomber.RegenMultiplier; fire damage (3,000 every 4 s per burning banner) unchanged;
  *   - with TofuQuestTweaks.Bomber.Parachute = 1, Parachute (45472) on a rider who leaves the bomber, other than by switching stations: the exit button, the bomber dying, or the bomber despawning. The aura waits until the player falls, then gives the slow fall (spell_gen_parachute).
+ *   - with TofuQuestTweaks.Bomber.SeatSwitchCredit = 1, bombs and turret rockets still in the air when their rider leaves the station keep working for him. The station casts the blast, and the core ties it to the player only while he rides it: without a rider the station is back at its own friendly faction (35), which is not hostile to the Scourge, so the blast hits nothing and a kill has no player. spell_tofu_bomber_seat_credit (on Launch Bomb 59059 and the rocket's trigger missile 59623, bound by the internal repo's custom SQL) casts the blast with the bomber's faction, and TofuQuestTweaksBomberStationDamage gives the damage and the kill to the station's last rider.
  * With Enable = 0 the bombers fly the stock paths at the stock speed with no parachute, and Valley and both summon the stock long-route bomber.
  *
  * Written against mod-playerbots/azerothcore-wotlk 020e207 (stock bomber script identical at 03fe795).
@@ -31,12 +32,16 @@
 #include "ScriptMgr.h"
 #include "ScriptedGossip.h"
 #include "SmartScriptMgr.h"
+#include "SpellInfo.h"
+#include "SpellScript.h"
+#include "SpellScriptLoader.h"
 #include "TemporarySummon.h"
 #include "UnitScript.h"
 #include "Vehicle.h"
 #include "WorldScript.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <mutex>
 #include <set>
@@ -132,6 +137,7 @@ namespace
         float transitSpeedMultiplier = 1.0f;
         bool parachute = false;
         float regenMultiplier = 1.0f;
+        bool seatSwitchCredit = false;
     };
 
     BomberSettings bomberSettings;
@@ -144,6 +150,7 @@ namespace
         s.transitSpeedMultiplier = std::clamp(sConfigMgr->GetOption<float>("TofuQuestTweaks.Bomber.TransitSpeedMultiplier", 1.0f), 0.1f, 10.0f);
         s.parachute = sConfigMgr->GetOption<bool>("TofuQuestTweaks.Bomber.Parachute", false);
         s.regenMultiplier = std::clamp(sConfigMgr->GetOption<float>("TofuQuestTweaks.Bomber.RegenMultiplier", 1.0f), 0.0f, 10.0f);
+        s.seatSwitchCredit = sConfigMgr->GetOption<bool>("TofuQuestTweaks.Bomber.SeatSwitchCredit", false);
         bomberSettings = s;
     }
 
@@ -359,6 +366,30 @@ struct npc_tofu_infra_green_bomber : public NullCreatureAI
                             _riders.insert(rider->GetGUID());
     }
 
+    // The last player on each station, kept after he leaves it, for the bombs and rockets still in the air.
+    void TrackLastRiders()
+    {
+        Vehicle* kit = me->GetVehicleKit();
+        if (!kit)
+            return;
+
+        for (uint8 seat = SeatBomber; seat <= SeatEngineering; ++seat)
+            if (Unit* station = kit->GetPassenger(seat))
+                if (Vehicle* stationKit = station->GetVehicleKit())
+                    if (Unit* rider = stationKit->GetPassenger(0))
+                        if (rider->IsPlayer())
+                            _lastRiders[seat] = rider->GetGUID();
+    }
+
+    Player* GetLastRider(Unit const* station) const
+    {
+        if (Vehicle* kit = me->GetVehicleKit())
+            for (uint8 seat = SeatBomber; seat <= SeatEngineering; ++seat)
+                if (kit->GetPassenger(seat) == station)
+                    return _lastRiders[seat] ? ObjectAccessor::GetPlayer(*me, _lastRiders[seat]) : nullptr;
+        return nullptr;
+    }
+
     // Parachute for every tracked rider who is no longer on a vehicle (or all of them when the bomber goes away). Switching stations keeps the rider on a vehicle.
     void GiveParachutes(bool all)
     {
@@ -490,6 +521,7 @@ struct npc_tofu_infra_green_bomber : public NullCreatureAI
                 }
                 TrackProgress();
                 SyncStationHealth();
+                TrackLastRiders();
                 _events.ScheduleEvent(EVENT_TRACK, 200ms);
                 break;
             default:
@@ -500,6 +532,7 @@ struct npc_tofu_infra_green_bomber : public NullCreatureAI
 private:
     EventMap _events;
     std::set<ObjectGuid> _riders;
+    std::array<ObjectGuid, 3> _lastRiders; // per station seat: bomber, turret, engineering
     Route _route = Route::Both;
     uint32 _lastNode = 0;
     std::vector<Position> _nodes;
@@ -602,35 +635,95 @@ public:
 
     void OnStartup() override
     {
-        LOG_INFO("module", "TofuQuestTweaks: Infra-green Bomber {}, speed x{:.2f}, Valley transit x{:.2f}, parachute {}.",
+        LOG_INFO("module", "TofuQuestTweaks: Infra-green Bomber {}, speed x{:.2f}, Valley transit x{:.2f}, parachute {}, seat switch credit {}.",
             bomberSettings.enable ? "enabled (raised routes)" : "disabled (stock routes and speed)",
             bomberSettings.enable ? bomberSettings.speedMultiplier : 1.0f,
             bomberSettings.enable ? bomberSettings.transitSpeedMultiplier : 1.0f,
-            bomberSettings.enable && bomberSettings.parachute ? "on" : "off");
+            bomberSettings.enable && bomberSettings.parachute ? "on" : "off",
+            bomberSettings.enable && bomberSettings.seatSwitchCredit ? "on" : "off");
     }
 };
 
-// Damage that lands on a station seat of a bomber with this script goes to the bomber, whose health the stations show.
+namespace
+{
+    npc_tofu_infra_green_bomber* GetTofuBomberAI(Unit const* station)
+    {
+        if (!station || !station->IsCreature() || !IsStation(station->GetEntry()))
+            return nullptr;
+
+        Unit* base = station->GetVehicleBase();
+        if (!base || !base->IsCreature() || !base->IsAIEnabled)
+            return nullptr;
+
+        auto* bomberAI = dynamic_cast<npc_tofu_infra_green_bomber*>(base->ToCreature()->AI());
+        return bomberAI && bomberAI->IsTofu() ? bomberAI : nullptr;
+    }
+
+    // The player a station's shot belongs to once he has left that station: none while anyone rides it (the core handles that case) or with the key off.
+    Player* GetDepartedRider(Unit const* station)
+    {
+        if (!bomberSettings.enable || !bomberSettings.seatSwitchCredit || !station || station->GetCharmerGUID())
+            return nullptr;
+
+        npc_tofu_infra_green_bomber* bomberAI = GetTofuBomberAI(station);
+        return bomberAI ? bomberAI->GetLastRider(station) : nullptr;
+    }
+}
+
+// 59059 Launch Bomb and 59623 AA Shot Trigger Missile: each triggers its blast (60523, 59624) where it lands. When the rider has left the station, the blast is cast here with his faction, so it can hit the Scourge; otherwise stock.
+class spell_tofu_bomber_seat_credit : public SpellScript
+{
+    PrepareSpellScript(spell_tofu_bomber_seat_credit);
+
+    void HandleHit(SpellEffIndex effIndex)
+    {
+        Unit* station = GetCaster();
+        WorldLocation const* dest = GetExplTargetDest();
+        Player* rider = GetDepartedRider(station);
+        uint32 const blast = GetSpellInfo()->Effects[effIndex].TriggerSpell;
+        if (!rider || !dest || !blast)
+            return;
+
+        PreventHitDefaultEffect(effIndex);
+        uint32 const faction = station->GetFaction();
+        station->SetFaction(rider->GetFaction());
+        station->CastSpell(dest->GetPositionX(), dest->GetPositionY(), dest->GetPositionZ(), blast, true);
+        station->SetFaction(faction);
+    }
+
+    void Register() override
+    {
+        OnEffectHit += SpellEffectFn(spell_tofu_bomber_seat_credit::HandleHit, EFFECT_0, SPELL_EFFECT_TRIGGER_MISSILE);
+    }
+};
+
+// Damage that lands on a station seat of a bomber with this script goes to the bomber, whose health the stations show. Damage a station deals after its rider left counts for that rider.
 class TofuQuestTweaksBomberStationDamage : public UnitScript
 {
 public:
     TofuQuestTweaksBomberStationDamage() : UnitScript("TofuQuestTweaksBomberStationDamage", true, { UNITHOOK_ON_DAMAGE }) { }
 
-    void OnDamage(Unit* /*attacker*/, Unit* victim, uint32& damage) override
+    void OnDamage(Unit* attacker, Unit* victim, uint32& damage) override
     {
-        if (!damage || !bomberSettings.enable || !victim || !victim->IsCreature() || !IsStation(victim->GetEntry()))
+        if (!damage || !bomberSettings.enable || !victim || !victim->IsCreature())
             return;
 
-        Unit* base = victim->GetVehicleBase();
-        if (!base || !base->IsCreature() || !base->IsAIEnabled)
+        if (npc_tofu_infra_green_bomber* bomberAI = GetTofuBomberAI(victim))
+        {
+            bomberAI->AddRedirectedDamage(damage);
+            damage = 0;
             return;
+        }
 
-        auto* bomberAI = dynamic_cast<npc_tofu_infra_green_bomber*>(base->ToCreature()->AI());
-        if (!bomberAI || !bomberAI->IsTofu())
-            return;
-
-        bomberAI->AddRedirectedDamage(damage);
-        damage = 0;
+        if (attacker && attacker != victim && !victim->IsControlledByPlayer())
+            if (Player* rider = GetDepartedRider(attacker))
+            {
+                // What Unit::DealDamage does for a player's own damage: without both, Unit::Kill gives no reward and no quest credit.
+                Creature* target = victim->ToCreature();
+                if (!target->hasLootRecipient())
+                    target->SetLootRecipient(rider);
+                target->LowerPlayerDamageReq(std::min(damage, target->GetHealth()), true, rider->GetLevel());
+            }
     }
 };
 
@@ -639,5 +732,6 @@ void AddSC_tofu_infra_green_bomber()
     RegisterCreatureAI(npc_tofu_infra_green_bomber);
     new npc_tofu_infra_green_bomber_gossip();
     new TofuQuestTweaksBomberWorldScript();
+    RegisterSpellScript(spell_tofu_bomber_seat_credit);
     new TofuQuestTweaksBomberStationDamage();
 }
