@@ -1,8 +1,8 @@
 /*
- * wow-tofuworld-quest-tweaks (Tofu Worldview): Nerub'ar Victim (creature 25284), Borean Tundra
+ * mod-tofu-quest-tweaks (Tofu Worldview): Nerub'ar Victim (creature 25284), Borean Tundra
  *
  * Quest 11611 Taken by the Scourge asks for 5 freed Warsong Peons (credit 25270). Stock script npc_nerubar_victim (zone_borean_tundra.cpp) frees a peon on 1 kill in 4 and gives credit to the killer only.
- * This script, npc_tofu_nerubar_victim, replaces it (creature_template.ScriptName of 25284 is set by the custom SQL file that ships with this module):
+ * This script, npc_tofu_nerubar_victim, replaces it (creature_template.ScriptName of 25284 is set by custom SQL outside this module):
  * - If the killer (the owner, for a pet) or, with GroupCredit, any group member within reward range has 11611 in progress: PeonChance percent frees a peon, the rest frees one random soldier (warrior, mage, or shaman; stock cap of 3 per player through debuff 45523).
  * - With GroupCredit, a freed peon credits every group member within reward range (Player::RewardPlayerAndGroupAtEvent); otherwise only the killer, as stock.
  * - If nobody nearby has the quest, or the script is disabled: the stock roll (1 in 4 nothing, 3 in 4 a soldier).

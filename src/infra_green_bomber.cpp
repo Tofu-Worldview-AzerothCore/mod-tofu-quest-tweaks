@@ -1,5 +1,5 @@
 /*
- * wow-tofuworld-quest-tweaks (Tofu Worldview): Icecrown Infra-green Bombers
+ * mod-tofu-quest-tweaks (Tofu Worldview): Icecrown Infra-green Bombers
  *
  * Quests (Fringe Engineer Tezzla, Horde; Chief Engineer Galpen Rolltie's crew, Alliance): Horde 13373 Fringe Science Benefits and daily 13406 Riding the Wavelength: The Bombardment (the Bombardment), 13374 Amped for Revolt! and daily 13376 Total Ohmage: The Valley of Lost Hope! (the Valley of Lost Hope); Alliance 13380 Leading the Charge and daily 13404 Static Shock Troops: the Bombardment, 13381 Watts My Target and daily 13382 Putting the Hertz: The Valley of Lost Hope.
  * Stock: Rizzy Ratchwiggle (31839, Horde) and Karen No (31648, Alliance) summon a short-route bomber (31838 Horde, 31406 Alliance) or a long-route bomber (32513, 32512) through SmartAI on their gossip menus 10120 and 10119; the bombers run the core's npc_infra_green_bomber_generic (zone_icecrown.cpp), which flies waypoints path = entry at flight speed rate 1.2.
@@ -9,12 +9,12 @@
  *   "Give me a bomber for the Valley of Lost Hope."  a Valley quest           long-route summon spell
  *   "Give me a bomber for both."                     one quest of each kind   long-route summon spell
  * npc_tofu_infra_green_bomber (all four bombers) is the stock bomber script, plus, with TofuQuestTweaks.Bomber.Enable = 1:
- *   - the raised routes (waypoints paths 900000 to 900005, written by the internal repo's custom SQL; each point at least 70 yd above the ground troops near it and at the height of the flying ambushers near it): Bombardment flies 900000 (Horde) or 900002 (Alliance), both flies the long route 900001 or 900003, and the Valley of Lost Hope flies 900004 or 900005 (a straight leg to the Valley, the long route's Valley loop, a straight leg back);
+ *   - the raised routes (waypoints paths 900000 to 900005, from custom SQL outside this module; each point at least 70 yd above the ground troops near it and at the height of the flying ambushers near it): Bombardment flies 900000 (Horde) or 900002 (Alliance), both flies the long route 900001 or 900003, and the Valley of Lost Hope flies 900004 or 900005 (a straight leg to the Valley, the long route's Valley loop, a straight leg back);
  *   - flight speed rate 1.2 x SpeedMultiplier, and 1.2 x TransitSpeedMultiplier on the Valley route's straight legs (points 1 to 13 and 49 to its end). MovePath sends the whole route as one spline (EscortMovementGenerator), which reports no waypoints, so the bomber tracks which point it has passed from its position every 200 ms and changes speed when it enters or leaves the loop; the escort mover then relaunches the rest of the path at the new speed;
  *   - its health shown on the three station seats (their maximum and current health set to the bomber's every 200 ms), so a rider's vehicle frame shows how much damage the bomber can still take, with the shield, fire, and regeneration in it; damage that lands on a station is moved to the bomber;
  *   - its self-heal when no banner burns (stock 2,000 every 4 s) times TofuQuestTweaks.Bomber.RegenMultiplier; fire damage (3,000 every 4 s per burning banner) unchanged;
  *   - with TofuQuestTweaks.Bomber.Parachute = 1, Parachute (45472) on a rider who leaves the bomber, other than by switching stations: the exit button, the bomber dying, or the bomber despawning. The aura waits until the player falls, then gives the slow fall (spell_gen_parachute).
- *   - with TofuQuestTweaks.Bomber.SeatSwitchCredit = 1, bombs and turret rockets still in the air when their rider leaves the station keep working for him. The station casts the blast, and the core ties it to the player only while he rides it: without a rider the station is back at its own friendly faction (35), which is not hostile to the Scourge, so the blast hits nothing and a kill has no player. spell_tofu_bomber_seat_credit (on Launch Bomb 59059 and the rocket's trigger missile 59623, bound by the internal repo's custom SQL) casts the blast with the bomber's faction, and TofuQuestTweaksBomberStationDamage gives the damage and the kill to the station's last rider.
+ *   - with TofuQuestTweaks.Bomber.SeatSwitchCredit = 1, bombs and turret rockets still in the air when their rider leaves the station keep working for him. The station casts the blast, and the core ties it to the player only while he rides it: without a rider the station is back at its own friendly faction (35), which is not hostile to the Scourge, so the blast hits nothing and a kill has no player. spell_tofu_bomber_seat_credit (on Launch Bomb 59059 and the rocket's trigger missile 59623, bound by custom SQL outside this module) casts the blast with the bomber's faction, and TofuQuestTweaksBomberStationDamage gives the damage and the kill to the station's last rider.
  * With Enable = 0 the bombers fly the stock paths at the stock speed with no parachute, and Valley and both summon the stock long-route bomber.
  *
  * Written against mod-playerbots/azerothcore-wotlk 020e207 (stock bomber script identical at 03fe795).
@@ -64,7 +64,7 @@ namespace
     constexpr uint32 SpellSummonHordeShort = 59780;
     constexpr uint32 SpellSummonHordeLong = 61152;
 
-    // Raised routes (registry kind waypoint_path 900000 to 900003, custom SQL in wow-tofuworld-internal). Each ends at its faction's pad, as the stock paths do.
+    // Raised routes (waypoint paths 900000 to 900003, from custom SQL outside this module). Each ends at its faction's pad, as the stock paths do.
     constexpr uint32 PathHordeBombardment = 900000;
     constexpr uint32 PathHordeLong = 900001;
     constexpr uint32 PathAllianceBombardment = 900002;

@@ -1,11 +1,11 @@
 /*
- * wow-tofuworld-quest-tweaks (Tofu Worldview): Relief for the Fallen (quest 12937), The Storm Peaks
+ * mod-tofu-quest-tweaks (Tofu Worldview): Relief for the Fallen (quest 12937), The Storm Peaks
  *
  * Quest 12937 asks the player to heal 8 Fallen Earthen Defenders (30035) with the Telluric Poultice (spell 55797, which triggers the periodic heal 59557).
  * Stock: spell_q12937_relief_for_the_fallen (core spell_quest.cpp), bound to 59557, gives the credit when the heal aura is removed with Player::KilledMonsterCredit(30035) on the healer alone, then stands the defender up, has it talk, despawns it after 5 s, and casts Aid of the Earthen (55809) on the healer 5 s later.
  * This aura script, spell_tofu_relief_for_the_fallen, is the stock script with one change: with GroupCredit on, the credit goes through Player::RewardPlayerAndGroupAtEvent(30035, defender), so the healer and every party or raid member within group reward distance of the defender get it, bots included. Each member's Player::KilledMonsterCredit still applies the core's raid rule: a raid member gets credit for this non-raid quest only while Quests.IgnoreRaid = 1 (Quest::IsAllowedInRaid).
  * With GroupCredit off the credit goes to the healer alone, exactly as stock. Aid of the Earthen stays on the healer alone either way.
- * The custom SQL that ships with this module (a block of the quest convenience tweaks file in wow-tofuworld-internal) moves spell_script_names 59557 from the stock script to this one.
+ * Custom SQL outside this module moves spell_script_names 59557 from the stock script to this one.
  *
  * Written against mod-playerbots/azerothcore-wotlk 020e207.
  */

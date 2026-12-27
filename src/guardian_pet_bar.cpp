@@ -1,5 +1,5 @@
 /*
- * wow-tofuworld-quest-tweaks (Tofu Worldview): pet bar for player-controlled guardians
+ * mod-tofu-quest-tweaks (Tofu Worldview): pet bar for player-controlled guardians
  *
  * Some quest summons are controllable guardians, not real pets: SummonProperties category pet (for example 1721, which the core forces on spell 59565 Abomination Reanimation Kit, quest That's Abominable!, Reanimated Abomination 31692). The owner should get a pet bar with Attack, Follow, Stay, and the creature's spells.
  * Stock problems at mod-playerbots/azerothcore-wotlk 020e207:

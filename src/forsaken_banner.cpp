@@ -1,9 +1,9 @@
 /*
- * wow-tofuworld-quest-tweaks (Tofu Worldview): Forsaken Banner (spell 43178 Plant Forsaken Banner), Howling Fjord
+ * mod-tofu-quest-tweaks (Tofu Worldview): Forsaken Banner (spell 43178 Plant Forsaken Banner), Howling Fjord
  *
  * Horde quest 11282 A Lesson in Fear asks the player to kill Ulf the Bloodletter (24016), Oric the Baleful (24161), and Gunnar Thorvardsson (24162) and plant the Forsaken Banner (item 33563, spell 43178) on each corpse.
  * Stock: each NPC's SmartAI gives the credit on the banner hit and then despawns the corpse with action 41. That despawn resets the respawn to the full spawntimesecs (300 s), so the core's dynamic respawn scaling never applies after a banner.
- * This spell script, spell_tofu_forsaken_banner, takes over that despawn (the custom SQL that ships with this module adds the spell_script_names row and removes the three stock despawn rows; the SmartAI still gives the credit):
+ * This spell script, spell_tofu_forsaken_banner, takes over that despawn (custom SQL outside this module adds the spell_script_names row and removes the three stock despawn rows; the SmartAI still gives the credit):
  * - Enabled: the bannered corpse despawns and respawns after max(ceil(spawntimesecs x Respawn.DynamicRateCreature / N), MinRespawn) seconds, N = players and bots in the zone, the same rule as Map::ApplyDynamicModeRespawnScaling but with this module's own minimum. With the rate at 1, no players counted, or rate / N >= 1, the full spawntimesecs.
  * - Disabled: the corpse despawns with the full spawntimesecs, exactly as stock.
  * Kills without a banner are not touched (stock dynamic respawn).

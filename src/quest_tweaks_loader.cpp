@@ -1,4 +1,4 @@
-// The core calls Add<deploy folder name, with "-" as "_">Scripts(), so the folder in WoW Projects\modules must be named mod-tofu-quest-tweaks.
+// The core calls Add<deploy folder name, with "-" as "_">Scripts(), so the module folder must be named mod-tofu-quest-tweaks.
 void AddSC_tofu_nerubar_victim();
 void AddSC_tofu_forsaken_banner();
 void AddSC_tofu_infra_green_bomber();
