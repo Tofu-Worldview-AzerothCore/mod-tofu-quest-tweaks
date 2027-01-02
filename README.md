@@ -9,6 +9,7 @@ Config switches for stock quest scripts whose drop rates, respawns, or credit ru
 - Hot and Cold: an Essence of Ice never goes to a scrap that another one was thrown at.
 - Icecrown Infra-green Bombers: higher routes, speed, parachute, self-heal, and credit kept after a seat switch.
 - A pet bar for controllable quest summons that are not real pets.
+- A GM command, `.quest complete all [name]`, that completes every incomplete quest in a character's log.
 
 ## Install
 
